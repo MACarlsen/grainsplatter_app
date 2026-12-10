@@ -1,0 +1,127 @@
+from PyQt6.QtCore import pyqtSlot
+from PyQt6.QtWidgets import (
+    QWidget, QGraphicsScene, QHBoxLayout, QGraphicsView,
+    QTabWidget, QGridLayout, QPushButton
+)
+
+from app.app_state import state
+from app.detector_parameters import FlatDetectorSettingsTab, CurvedDetectorSettingsTab
+from app.sample_parameters import SandSampleSettingsTab
+from app.spectrum_parameters import AnodeSpectrumSettingsTab, MonochromaticSpectrumSettingsTab
+from app.source_parameters import GaussianBeamSettingsTab, DivergentSourceSettingsTab
+
+
+class GeometryDisplayScene(QGraphicsScene):
+    def __init__(self):
+        super().__init__(-500.0, -50.0, 1200.0, 400.0)
+        self.view = QGraphicsView(self)
+        self.view.scale(1, -1)
+
+
+class GeometryDisplayLayout(QHBoxLayout):
+    def __init__(self):
+        super().__init__()
+        self.geometry_display_scene = GeometryDisplayScene()
+
+        # 2x2 QGridLayout for all 4 QTabWidgets
+        self.settings_grid = QGridLayout()
+        self.addLayout(self.settings_grid, stretch=1)
+
+        # --- Top-Left (0, 0): Detector Tabs ---
+        self.detector_tabs = QTabWidget()
+        self.flat_detector_setting = FlatDetectorSettingsTab()
+        self.curved_detector_setting = CurvedDetectorSettingsTab()
+        self.detector_tabs.addTab(self._wrap_layout(self.flat_detector_setting), "Flat Detector")
+        self.detector_tabs.addTab(self._wrap_layout(self.curved_detector_setting), "Curved Detector")
+        self.settings_grid.addWidget(self.detector_tabs, 0, 0)
+
+        # --- Top-Right (0, 1): Source Tabs ---
+        self.source_tabs = QTabWidget()
+        self.gaussian_beam_setting = GaussianBeamSettingsTab()
+        self.divergent_source_setting = DivergentSourceSettingsTab()
+        self.source_tabs.addTab(self._wrap_layout(self.gaussian_beam_setting), "Gaussian Beam")
+        self.source_tabs.addTab(self._wrap_layout(self.divergent_source_setting), "Divergent Source")
+        self.settings_grid.addWidget(self.source_tabs, 0, 1)
+
+        # --- Bottom-Left (1, 0): Spectrum Tabs ---
+        self.spectrum_tabs = QTabWidget()
+        self.mono_spectrum_setting = MonochromaticSpectrumSettingsTab()
+        self.anode_spectrum_setting = AnodeSpectrumSettingsTab()
+        self.spectrum_tabs.addTab(self._wrap_layout(self.mono_spectrum_setting), "Monochromatic")
+        self.spectrum_tabs.addTab(self._wrap_layout(self.anode_spectrum_setting), "Anode")
+        self.settings_grid.addWidget(self.spectrum_tabs, 1, 0)
+
+        # --- Bottom-Right (1, 1): Sample Tabs ---
+        self.sample_tabs = QTabWidget()
+        self.sample_setting = SandSampleSettingsTab()
+        self.sample_tabs.addTab(self._wrap_layout(self.sample_setting), "Sand Sample")
+        self.settings_grid.addWidget(self.sample_tabs, 1, 1)
+
+        # --- Right Side: 2D Geometry Scene ---
+        self.addWidget(self.geometry_display_scene.view, stretch=2)
+        self.geometry_display_scene.addItem(self.flat_detector_setting.visualization)
+        self.geometry_display_scene.addItem(self.curved_detector_setting.visualization)
+        self.geometry_display_scene.addItem(self.gaussian_beam_setting.visualization)
+        self.geometry_display_scene.addItem(self.divergent_source_setting.visualization)
+        self.geometry_display_scene.addItem(self.sample_setting.visualization)
+
+        # --- Connect Tab Switchers ---
+        self.detector_tabs.currentChanged.connect(self.on_detector_tab_changed)
+        self.source_tabs.currentChanged.connect(self.on_source_tab_changed)
+        self.spectrum_tabs.currentChanged.connect(self.on_spectrum_tab_changed)
+        self.sample_tabs.currentChanged.connect(self.on_sample_tab_changed)
+
+        self.on_detector_tab_changed(0)
+        self.on_source_tab_changed(0)
+        self.on_spectrum_tab_changed(0)
+        self.on_sample_tab_changed(0)
+
+        # --- Run Button ---
+        self.run_button = QPushButton("Run Simulation")
+        self.run_button.setMinimumHeight(34)
+        self.run_button.setStyleSheet(
+            "QPushButton { background-color: #0078D7; color: white; font-weight: bold; border-radius: 4px; }"
+            "QPushButton:hover { background-color: #0063B1; }"
+            "QPushButton:disabled { background-color: #888888; }"
+        )
+        self.settings_grid.addWidget(self.run_button, 2, 0, 1, 2)
+        self.run_button.clicked.connect(state.runSimulationRequested.emit)
+
+    def _wrap_layout(self, layout) -> QWidget:
+        layout.setContentsMargins(6, 6, 6, 6)
+        layout.setVerticalSpacing(4)
+        container = QWidget()
+        container.setLayout(layout)
+        return container
+
+    def on_detector_tab_changed(self, index: int):
+        is_flat = (index == 0)
+        self.flat_detector_setting.visualization.setVisible(is_flat)
+        self.curved_detector_setting.visualization.setVisible(not is_flat)
+        state.detector_type = "flat" if is_flat else "curved"
+
+    def on_source_tab_changed(self, index: int):
+        is_gaussian = (index == 0)
+        self.gaussian_beam_setting.visualization.setVisible(is_gaussian)
+        self.divergent_source_setting.visualization.setVisible(not is_gaussian)
+        state.source_type = "gaussian" if is_gaussian else "divergent"
+
+    def on_spectrum_tab_changed(self, index: int):
+        state.spectrum_type = "monochromatic" if index == 0 else "anode"
+
+    def on_sample_tab_changed(self, index: int):
+        sample_types = ["sand"]
+        if 0 <= index < len(sample_types):
+            state.sample_type = sample_types[index]
+
+    @pyqtSlot(bool)
+    def set_simulation_busy(self, busy: bool):
+        self.run_button.setEnabled(not busy)
+        if busy:
+            self.run_button.setText("Preparing Simulation...")
+        else:
+            self.run_button.setText("Run Simulation")
+
+    @pyqtSlot(int, int)
+    def set_simulation_progress(self, completed: int, total: int):
+        self.run_button.setText(f"Running Simulation ({completed}/{total})...")
