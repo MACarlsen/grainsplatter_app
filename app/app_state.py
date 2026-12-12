@@ -132,8 +132,6 @@ def state_to_config_dict(app_state: _AppState) -> dict:
         "spectrum": spectrum_params,
     }
 
-
-
 class ObservableGroup:
     """Base class that forwards field changes to a parent Qt signal."""
     def _bind_signal(self, signal):
@@ -155,9 +153,9 @@ class ObservableGroup:
 @dataclass
 class FlatDetectorParameters(ObservableGroup):
 
-    center : QPointF = field(default_factory=lambda: QPointF(250.0, 50.0))
-    size : float = 100.0
-    angle :float = 90.0
+    center : QPointF = field(default_factory=lambda: QPointF(450.0, 150.0))
+    size : float = 50.0
+    angle :float = 105.0
 
 
 @dataclass
@@ -171,19 +169,20 @@ class CurvedDetectorParameters(ObservableGroup):
 @dataclass
 class SandSampleParameters(ObservableGroup):
 
-    height : float = 1.0
-    radius : float = 3.0
-    omega :float = 15.0
-    numberGrains : int = 50000
+    height : float = 3.0
+    radius : float = 1.5
+    omega :float = 0.0
+    numberGrains : int = 20_000
 
 
 # Sources
 @dataclass
 class GaussianBeamParameters(ObservableGroup):
 
-    width : float = 500.0
-    heigth : float = 500.0
-    divergence : float = 2
+    width : float = 2000.0
+    heigth : float = 2000.0
+    vertical_divergence : float = 0.2
+    horizontal_divergence : float = 0.5
 
 @dataclass
 class DivergentSourceParameters(ObservableGroup):
@@ -196,7 +195,7 @@ class DivergentSourceParameters(ObservableGroup):
 class MonochromaticSpectrum(ObservableGroup):
 
     photonEnergy : float = 17.1
-    relativeBandwidth : float = 1e-2
+    relativeBandwidth : float = 1.0
 
 @dataclass
 class AnodeSpectrum(ObservableGroup):

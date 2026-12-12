@@ -13,7 +13,7 @@ from app.source_parameters import GaussianBeamSettingsTab, DivergentSourceSettin
 
 class GeometryDisplayScene(QGraphicsScene):
     def __init__(self):
-        super().__init__(-500.0, -50.0, 1200.0, 400.0)
+        super().__init__(-500.0, -200.0, 1200.0, 600.0)
         self.view = QGraphicsView(self)
         self.view.scale(1, -1)
 
@@ -54,7 +54,7 @@ class GeometryDisplayLayout(QHBoxLayout):
         # --- Bottom-Right (1, 1): Sample Tabs ---
         self.sample_tabs = QTabWidget()
         self.sample_setting = SandSampleSettingsTab()
-        self.sample_tabs.addTab(self._wrap_layout(self.sample_setting), "Sand Sample")
+        self.sample_tabs.addTab(self._wrap_layout(self.sample_setting), "Quartz Sand")
         self.settings_grid.addWidget(self.sample_tabs, 1, 1)
 
         # --- Right Side: 2D Geometry Scene ---

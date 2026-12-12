@@ -12,7 +12,7 @@ class GaussianBeamConfig:
                                                [0.0, 0.0, 0.01],])
     angular_divergence_concentration = 1/(1e-3)**2 * np.array([[0.0, 0.0, 0.0],
                                                                 [0.0, 1.0, 0.0],
-                                                                [0.0, 0.0, 5.0],])
+                                                                [0.0, 0.0, 1.0],])
     beam_max_size = 10
 
 class GaussianBeam:
@@ -80,9 +80,11 @@ class GaussianBeam:
             misorientation_tensors= grains.misorientation_tensors[grains_hit_indexvector, :, :,],
             strain = grains.strain[grains_hit_indexvector, :, :,],
             averaged_square_strain = grains.averaged_square_strain[grains_hit_indexvector, :, :, :, :,],
+            max_misorientation=grains.max_misorientation,
+            max_grain_size=grains.max_grain_size,
         )
 
-def make_gaussian_beam(heigth= 500.0, width = 500.0, divergence= 2):
+def make_gaussian_beam(heigth= 500.0, width = 500.0, vertical_divergence = 0.1, horizontal_divergence = 0.3):
 
     heigth = heigth / 1000
     width = width / 1000
@@ -95,6 +97,10 @@ def make_gaussian_beam(heigth= 500.0, width = 500.0, divergence= 2):
         np.array([[0.0,         0.0, 0.0],
                   [0.0, 1/heigth**2, 0.0],
                   [0.0,         0.0, 1/width**2],])
+    beam_cfg.angular_divergence_concentration = \
+            np.array([[0.0,         0.0, 0.0],
+                      [0.0, 1/(vertical_divergence * np.pi / 180)**2, 0.0],
+                      [0.0,         0.0, 1/(horizontal_divergence * np.pi / 180)**2],])
     beam_cfg.beam_max_size = max(heigth, width)
 
     return GaussianBeam(beam_cfg)

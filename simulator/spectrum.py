@@ -36,11 +36,11 @@ class Monochromatic:
 
         return p_vectors, p_vectors_norm, does_diffract
 
-    def diffract(self, illuminated_grains, h_vectors, structure_factors, max_misorientation = 0.01, threshold = 6):
+    def diffract(self, illuminated_grains, h_vectors, structure_factors, threshold = 6):
 
         # Coarse filtering based on angle between incident beam and p-vector.
         p_vectors, p_vectors_norm, does_diffract = self.coarse_filtering(
-            illuminated_grains, h_vectors, threshold, max_misorientation,
+            illuminated_grains, h_vectors, threshold, illuminated_grains.max_misorientation,
         )
 
         # Select the relevant hkl-grain combinations and ravel the two indexes together 
@@ -80,7 +80,6 @@ class Monochromatic:
         q_strain_outerprod = q_strain_outerprod.reshape((-1, 9))
         M[:, 0, 0] = np.einsum('gi,gij,gj->g', q_strain_outerprod, E, q_strain_outerprod, optimize=True)
 
-
         # Build beam divergence tensor (angular and relative energy dispersion)
         D = np.zeros((N_reflections, 3, 3))
         D[:, 0, 0] = 1 / self.relative_bandwidth**2
@@ -89,7 +88,6 @@ class Monochromatic:
         D[:, 2,1] = np.einsum('xi,xij,xj->x', zeta_vert, D_angular, q_orth,)
         D[:, 1,2] = D[:, 2,1]
         D[:, 2, 2] = np.einsum('xi,xij,xj->x', q_orth, D_angular, q_orth,)
-
 
         # The scattering calculation:
         # I should unroll the matrix products so I don't have to build V and W ...
@@ -129,17 +127,20 @@ class Monochromatic:
         D_V_plus_M_inv = np.linalg.inv(D_V + M)
         F = M - np.einsum('gij,gjk,gkl->gil', M, D_V_plus_M_inv, M)
 
+
         # F_W = W.T @ F @ W
         F_W = np.einsum('gja,gjk,gkb->gab',W, F, W)
         F_W_inv = np.linalg.inv(F_W) # This is the 2D divergence angle concentration tensor   
 
         # Rocking partiality
         # Deflection of mean scattering direction in (psi_rad, psi_orth) coords
-        Psi_0 = -np.einsum('gab,gib,gi->ga', F_W_inv, W, F[:,:,1])* rocking_angle[:, None]
+        G = np.einsum('gab,gib,gi->ga', F_W_inv, W, F[:,:,1])
+        Psi_0 = G * rocking_angle[:, None]
         # Intensity modification
         # Rocking partiality
-        log_partialities = -rocking_angle**2 * F[:, 1, 1]
-        c = log_partialities - np.einsum('ga,gab,gb->g', Psi_0, F_W, Psi_0)
+        square_completion_intensity_term = np.einsum('ga,gab,gb->g', G, F_W, G)
+        log_partialities = -rocking_angle**2  * ( F[:, 1, 1] - square_completion_intensity_term )
+        
         # log(intensity) includes partiality plus square-completion
 
         # Discard reflections too far out on the rocking curve, taking into account 
@@ -150,9 +151,17 @@ class Monochromatic:
         deflection_angle_lab = Psi_0[does_diffract, 0, None] * psi_rad[does_diffract, :]\
             + Psi_0[does_diffract, 1, None] * q_orth[does_diffract, :]
         mean_scattering_directions = k_h_hat[does_diffract, :] + deflection_angle_lab
+
         div_to_lab = np.stack([psi_rad[does_diffract, :], q_orth[does_diffract, :]], axis = -1)
         outgoing_beam_divergence_tensor = np.einsum('gia,gab,gjb->gij', div_to_lab, np.linalg.inv(F_W[does_diffract]), div_to_lab)
-        scaling_factor = structure_factors[hkl_does_diffract][does_diffract] * illuminated_grains.beam_overlap_factor[grain_does_diffract][does_diffract] * np.exp(c[does_diffract])
+
+        norm_factor = np.sqrt(np.linalg.det(F_W[does_diffract]))  *  np.sqrt(F[does_diffract, 1, 1] - square_completion_intensity_term[does_diffract])
+        
+        scaling_factor = structure_factors[hkl_does_diffract][does_diffract]\
+            * illuminated_grains.beam_overlap_factor[grain_does_diffract][does_diffract]\
+                * np.exp(log_partialities[does_diffract]) * norm_factor
+
+
 
         return Reflections(
             source_positions = illuminated_grains.positions[grain_does_diffract][does_diffract],

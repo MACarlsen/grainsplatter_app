@@ -30,6 +30,8 @@ class IlluminatedGrains:
     misorientation_tensors: np.typing.NDArray = field(default_factory=lambda: np.zeros((1, 3, 3,)))
     strain: np.typing.NDArray = field(default_factory=lambda: np.zeros((1, 3, 3,)))
     averaged_square_strain: np.typing.NDArray = field(default_factory=lambda: np.zeros((1, 3, 3, 3, 3,)))
+    max_misorientation: float = 0.01
+    max_grain_size: float = 10
 
     def __len__(self):
         return self.positions.shape[0]

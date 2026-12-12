@@ -39,6 +39,9 @@ def build_single_reflection_detector(
 
 ):
 
+
+    
+
     mid = np.array([np.cos(two_theta),
                     np.sin(two_theta)*np.cos(eta),
                     np.sin(two_theta)*np.sin(eta)]) * detector_distance
@@ -89,23 +92,27 @@ class FlatDetector():
             reflections.scattered_directions, reflections.source_concentration_tensors, W,)
 
         # Smearing due to angular divergence of the scattered beam.
-        W_scaled = W * 1 / self.pixel_size 
-        divergence_smearing_tensor = np.einsum('ui,xij,vj->xuv', W_scaled, reflections.divergence_tensors * ray_lengths[:, None, None]**2, W_scaled)
+        divergence_smearing_tensor = np.einsum('ui,xij,vj->xuv', W, reflections.divergence_tensors * ray_lengths[:, None, None]**2, W) * 1 / self.pixel_size**4
+        
+        # Detector point stpead one pixel
+        det_point_spread = 0.5
+        det_point_spread_tensor = det_point_spread * np.eye(2)
 
-        detspace_splat_concentration = np.linalg.inv( np.linalg.inv(detectorspace_grainshape_projections) + divergence_smearing_tensor)
-        intensity_spread_out_factor = np.sqrt( np.linalg.det(detspace_splat_concentration) / np.linalg.det(detectorspace_grainshape_projections) )
+        # Peak shape is assumed to be convolution of divergence, detector pointstread, and projected grain shape.
+        detspace_splat_concentration = np.linalg.inv( np.linalg.inv(detectorspace_grainshape_projections) + divergence_smearing_tensor + det_point_spread)
+        intensity_spread_out_factor = np.sqrt( np.linalg.det(detspace_splat_concentration) / np.linalg.det(detectorspace_grainshape_projections)\
+                                              * np.linalg.det(divergence_smearing_tensor) * det_point_spread**2 ) # I believe there is an equation for this...
 
-        # Collect all intensity modifying factors
-        # polarization_factors = _polarization(mean_scattering_directions, beam.polarization_vector)
         solid_angle_factor = np.abs(np.einsum('xi,i->x', reflections.scattered_directions, detector_norm))
+        
         scalefactors = reflections.intensities * projected_thicknes_scale_factors * intensity_spread_out_factor\
-            *solid_angle_factor
+            * solid_angle_factor
 
         return Spots(
             center_uv = uv_coords,
             concentration_tensor = detspace_splat_concentration,
             log_partialities = reflections.log_partialities,
-            intensities = scalefactors,
+            intensities = scalefactors
         )
 
     def _compute_pixel_two_theta(self, beam_direction=np.array([1.0, 0.0, 0.0])) -> np.ndarray:
@@ -271,10 +278,9 @@ class FlatDetector():
             mean_scattering_directions,
             shape_concentration_tensors,
         ) / dSd[:, None, None]
-        
-        W_scaled = W * self.pixel_size
+
         projected_shape_pixelunits = np.einsum(
-            'ui,xij,vj->xuv', W_scaled, inner_term, W_scaled, 
+            'ui,xij,vj->xuv', W, inner_term, W, 
         )
 
         return projected_shape_pixelunits, 1/np.sqrt(dSd)

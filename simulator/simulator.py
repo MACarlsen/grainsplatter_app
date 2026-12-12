@@ -81,7 +81,8 @@ class XRDSimulator:
             if spec_type == 'monochromatic':
                 print('Changing wavelengths')
                 wavelength = 12.398 / spec_params['photonEnergy']
-                self.spectrum = Monochromatic(wavelength, relative_bandwidth=spec_params['relativeBandwidth'])
+                realtive_bandwidth = spec_params['relativeBandwidth'] / 100
+                self.spectrum = Monochromatic(wavelength, relative_bandwidth=realtive_bandwidth)
             elif spec_type == 'anode':
                 raise NotImplementedError("Anode spectrum not implemented yet.")
             else:
@@ -89,7 +90,7 @@ class XRDSimulator:
             self.spectrum_type = spec_type
             self.spectrum_parameters = copy.deepcopy(spec_params)
 
-    def compute_diffraction_pattern(self, progress_callback=None, threshold = 3):
+    def compute_diffraction_pattern(self, progress_callback=None, threshold = 6):
 
         print(self.sample_parameters['omega'] * np.pi / 180)
         sample_rotation = R.from_euler('z', self.sample_parameters['omega'] * np.pi / 180).as_matrix()
@@ -138,7 +139,6 @@ class XRDSimulator:
                 illuminated_grains,
                 h_chunk,
                 sf_chunk,
-                max_misorientation=self.sample.max_misorientation,
                 threshold=threshold,
             )
 

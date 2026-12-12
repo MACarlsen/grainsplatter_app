@@ -14,22 +14,25 @@ class GaussianBeamSettingsTab(QGridLayout):
         super().__init__()
         params = state.gaussianBeamParameters
 
-        self.addWidget(QLabel("Gaussian Beam:"), 0, 0)
-
-        self.addWidget(QLabel('Width (µm):'), 1, 0)
+        self.addWidget(QLabel('Width (µm):'), 0, 0)
         self.widthInput = QLineEdit(f'{params.width:.1f}')
-        self.addWidget(self.widthInput, 1, 1)
+        self.addWidget(self.widthInput, 0, 1)
         self.widthInput.editingFinished.connect(self.on_input_finished)
 
-        self.addWidget(QLabel('Height (µm):'), 2, 0)
+        self.addWidget(QLabel('Height (µm):'), 1, 0)
         self.heightInput = QLineEdit(f'{params.heigth:.1f}')
-        self.addWidget(self.heightInput, 2, 1)
+        self.addWidget(self.heightInput, 1, 1)
         self.heightInput.editingFinished.connect(self.on_input_finished)
 
-        self.addWidget(QLabel('Divergence (mrad):'), 3, 0)
-        self.divergenceInput = QLineEdit(f'{params.divergence:.2f}')
-        self.addWidget(self.divergenceInput, 3, 1)
-        self.divergenceInput.editingFinished.connect(self.on_input_finished)
+        self.addWidget(QLabel('Vertical divergence (deg):'), 2, 0)
+        self.divergenceVInput = QLineEdit(f'{params.vertical_divergence:.2f}')
+        self.addWidget(self.divergenceVInput, 2, 1)
+        self.divergenceVInput.editingFinished.connect(self.on_input_finished)
+
+        self.addWidget(QLabel('Horizontal divergence (deg):'), 3, 0)
+        self.divergenceHInput = QLineEdit(f'{params.horizontal_divergence:.2f}')
+        self.addWidget(self.divergenceHInput, 3, 1)
+        self.divergenceHInput.editingFinished.connect(self.on_input_finished)
 
         self.visualization = GaussianBeamVisualization()
         state.gaussianBeamChanged.connect(self.on_state_changed)
@@ -43,10 +46,14 @@ class GaussianBeamSettingsTab(QGridLayout):
             self.heightInput.blockSignals(True)
             self.heightInput.setText(f'{value:.1f}')
             self.heightInput.blockSignals(False)
-        elif name == "divergence":
-            self.divergenceInput.blockSignals(True)
-            self.divergenceInput.setText(f'{value:.2f}')
-            self.divergenceInput.blockSignals(False)
+        elif name == "vertical_divergence":
+            self.divergenceVInput.blockSignals(True)
+            self.divergenceVInput.setText(f'{value:.2f}')
+            self.divergenceVInput.blockSignals(False)
+        elif name == "horizontal_divergence":
+            self.divergenceHInput.blockSignals(True)
+            self.divergenceHInput.setText(f'{value:.2f}')
+            self.divergenceHInput.blockSignals(False)
 
     def on_input_finished(self):
         sender = self.sender()
@@ -56,12 +63,16 @@ class GaussianBeamSettingsTab(QGridLayout):
                 params.width = float(self.widthInput.text().strip())
             elif sender is self.heightInput:
                 params.heigth = float(self.heightInput.text().strip())
-            elif sender is self.divergenceInput:
-                params.divergence = float(self.divergenceInput.text().strip())
+            elif sender is self.divergenceVInput:
+                params.vertical_divergence = float(self.divergenceVInput.text().strip())
+            elif sender is self.divergenceHInput:
+                params.horizontal_divergence = float(self.divergenceHInput.text().strip())
+        
         except ValueError:
             self.on_state_changed("width", params.width)
             self.on_state_changed("heigth", params.heigth)
-            self.on_state_changed("divergence", params.divergence)
+            self.on_state_changed("vertical_divergence", params.vertical_divergence)
+            self.on_state_changed("horizontal_divergence", params.horizontal_divergence)
 
 
 class GaussianBeamVisualization(QGraphicsRectItem):
