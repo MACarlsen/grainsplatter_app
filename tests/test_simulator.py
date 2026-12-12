@@ -15,14 +15,12 @@ def test_default_config_simulation():
     pprint(config)
 
     simulator = XRDSimulator(config)
-
-    pprint(simulator.detector)
-    print(simulator.detector.W)
-    print(simulator.detector.pixel_size)
-    print(simulator.detector.detector_origin)
-    image = simulator.compute_diffraction_pattern()
+    image, two_theta, intensity = simulator.compute_diffraction_pattern()
 
     plt.imshow(image)
+    plt.show()
+
+    plt.plot(two_theta, intensity)
     plt.show()
 
 

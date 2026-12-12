@@ -81,7 +81,7 @@ class XRDSimulator:
             if spec_type == 'monochromatic':
                 print('Changing wavelengths')
                 wavelength = 12.398 / spec_params['photonEnergy']
-                self.spectrum = Monochromatic(wavelength)
+                self.spectrum = Monochromatic(wavelength, relative_bandwidth=spec_params['relativeBandwidth'])
             elif spec_type == 'anode':
                 raise NotImplementedError("Anode spectrum not implemented yet.")
             else:
@@ -111,14 +111,15 @@ class XRDSimulator:
         h_vectors = h_vectors[valid]
         structure_factors = structure_factors[valid]
 
-        # Illuminate sample once before chunking reflections
+        # Determine which grains overlap with the beam
         illuminated_grains = self.source.illuminate(self.sample, rotation=sample_rotation)
 
+        # Chunk the computation to avoid memory problems
         num_grains = len(illuminated_grains)
-        max_pairs_per_batch = 1_000_000  # ~40–120 MB depending on internal float arrays
+        max_pairs_per_batch = 1_000_000  
         hkl_chunk_size = max(1, max_pairs_per_batch // max(1, num_grains))
 
-        # Pre-allocate the full detector image (float64 avoids overflow during accumulation)
+        # Pre-allocate the full detector image
         image = np.zeros(self.detector.shape, dtype=np.float64)
         total_hkls = len(h_vectors)
         total_chunks = max(1, (total_hkls + hkl_chunk_size - 1) // hkl_chunk_size)

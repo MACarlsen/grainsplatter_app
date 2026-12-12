@@ -10,6 +10,9 @@ class GaussianBeamConfig:
     beamshape_concentration_tensor = np.array([[0.0, 0.0, 0.0],
                                                [0.0, 0.01, 0.0],
                                                [0.0, 0.0, 0.01],])
+    angular_divergence_concentration = 1/(1e-3)**2 * np.array([[0.0, 0.0, 0.0],
+                                                                [0.0, 1.0, 0.0],
+                                                                [0.0, 0.0, 5.0],])
     beam_max_size = 10
 
 class GaussianBeam:
@@ -25,6 +28,7 @@ class GaussianBeam:
         self.beam_center = gauss_beam_config.beam_center
         self.beam_concentration_tensor = gauss_beam_config.beamshape_concentration_tensor
         self.beam_max_size = gauss_beam_config.beam_max_size
+        self.angular_divergence_concentration = gauss_beam_config.angular_divergence_concentration
 
     def illuminate(
             self,
@@ -40,6 +44,7 @@ class GaussianBeam:
         xray_propagation_direction = np.einsum('ij,i->j', rotation, self.xray_dir )
         beam_center = np.einsum('ij,i->j', rotation, self.beam_center - translation ) #TODO Check how to compose translation and rotations
         beam_concentration_tensor = np.einsum('ij,ik,kl', rotation, self.beam_concentration_tensor, rotation) 
+        rotated_angular_divergence = np.einsum('ij,ik,kl', rotation, self.angular_divergence_concentration, rotation) 
 
         # Filter by distance to beam
         a_minus_p = grains.positions - beam_center[None, :]
@@ -49,6 +54,7 @@ class GaussianBeam:
 
         # Compute the overlap of the beam with each grain
         intersection_shape_concentration_tensors = beam_concentration_tensor[None, :, :] + grains.shape_concentration_tensors[grains_hit_indexvector, :, :]
+        n_grains_hit = intersection_shape_concentration_tensors.shape[0]
         B_plus_S_inv = np.linalg.inv(intersection_shape_concentration_tensors)
         B_b_plus_S_c = np.einsum('ij,j->i', beam_concentration_tensor, beam_center)[None, :]\
             + np.einsum('gij,gj->gi', grains.shape_concentration_tensors[grains_hit_indexvector, :, :], grains.positions[grains_hit_indexvector, :])
@@ -68,11 +74,12 @@ class GaussianBeam:
             positions = intersection_positions,
             shape_concentration_tensors = intersection_shape_concentration_tensors,
             beam_overlap_factor = beam_intensity_factors,
-            incident_beam_direction = xray_propagation_direction[np.newaxis, :,],
+            incident_beam_direction = xray_propagation_direction[np.newaxis, :,].repeat(n_grains_hit, 0),
+            illumination_angular_divergence = rotated_angular_divergence[np.newaxis, :, :].repeat(n_grains_hit, 0),
             orientations = grains.orientations[grains_hit_indexvector, :, :,],
             misorientation_tensors= grains.misorientation_tensors[grains_hit_indexvector, :, :,],
             strain = grains.strain[grains_hit_indexvector, :, :,],
-            deformation_spread_tensor = grains.deformation_spread_tensor[grains_hit_indexvector, :, :, :, :,],
+            averaged_square_strain = grains.averaged_square_strain[grains_hit_indexvector, :, :, :, :,],
         )
 
 def make_gaussian_beam(heigth= 500.0, width = 500.0, divergence= 2):

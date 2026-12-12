@@ -155,8 +155,8 @@ class ObservableGroup:
 @dataclass
 class FlatDetectorParameters(ObservableGroup):
 
-    center : QPointF = field(default_factory=lambda: QPointF(500.0, 100.0))
-    size : float = 200.0
+    center : QPointF = field(default_factory=lambda: QPointF(250.0, 50.0))
+    size : float = 100.0
     angle :float = 90.0
 
 
@@ -171,10 +171,10 @@ class CurvedDetectorParameters(ObservableGroup):
 @dataclass
 class SandSampleParameters(ObservableGroup):
 
-    height : float = 2.0
-    radius : float = 5.0
+    height : float = 1.0
+    radius : float = 3.0
     omega :float = 15.0
-    numberGrains : int = 20000
+    numberGrains : int = 50000
 
 
 # Sources
@@ -196,7 +196,7 @@ class DivergentSourceParameters(ObservableGroup):
 class MonochromaticSpectrum(ObservableGroup):
 
     photonEnergy : float = 17.1
-    relativeBandwidth : float = 0.1
+    relativeBandwidth : float = 1e-2
 
 @dataclass
 class AnodeSpectrum(ObservableGroup):

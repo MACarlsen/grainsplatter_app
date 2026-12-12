@@ -31,6 +31,10 @@ def make_sand_sample(height = 1.0, numberGrains = 10000, radius=5.0, omega = 0.0
     misorientation_tensors = np.zeros((N_gaussians, 3, 3))
     strain = np.zeros((N_gaussians, 3, 3))
     deformation_spread_tensor = np.zeros((N_gaussians, 3, 3, 3, 3))
+    deformation_spread_tensor[:, 0,0,0,0] = 1/0.0001**2
+    deformation_spread_tensor[:, 1,1,1,1] = 1/0.0001**2
+    deformation_spread_tensor[:, 2,2,2,2] = 1/0.0001**2
+    
 
     rng = np.random.default_rng()
 
@@ -44,7 +48,7 @@ def make_sand_sample(height = 1.0, numberGrains = 10000, radius=5.0, omega = 0.0
 
     average_grain_volume = height * radius**2 / numberGrains
     average_grain_len = np.power(average_grain_volume , 1/3)
-    misorientation_magnitude = 1e-3
+    misorientation_magnitude = 1e-4
 
     for n in range(numberGrains):
 
@@ -59,7 +63,7 @@ def make_sand_sample(height = 1.0, numberGrains = 10000, radius=5.0, omega = 0.0
 
         #Center gaussian
         positions[7*n] = mean_positions[n]
-        shape_concentration_tensors[7*n] = 4 * np.eye(3) * 1/size**2
+        shape_concentration_tensors[7*n] = 2 * np.eye(3) * 1/size**2
         ori = R.random().as_matrix()
         orientations[7*n] =  ori
         misorientation_tensors[7*n] = misorientation_tensor
