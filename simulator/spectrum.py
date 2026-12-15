@@ -22,7 +22,7 @@ class Monochromatic:
         self.wavelength = wavelength
         self.relative_bandwidth = relative_bandwidth
 
-    def coarse_filtering(self, illuminated_grains, h_vectors, threshold, max_misorientation):
+    def coarse_filtering(self, illuminated_grains, h_vectors, threshold, max_deviation):
 
         # Get scattering vectors and scattering angle.
         p_vectors = np.einsum('ghi,gij,kj->gkh', np.eye(3)[None,:,:] - illuminated_grains.strain, illuminated_grains.orientations, h_vectors)
@@ -31,16 +31,25 @@ class Monochromatic:
 
         # Filter out reflections far from the bragg-condition
         dp = np.einsum('gi,ghi->gh', illuminated_grains.incident_beam_direction, p_vectors) / p_vectors_norm 
-        does_diffract = np.abs( dp + np.sin(theta_angle) ) \
-            < threshold * max_misorientation 
+        does_diffract = np.logical_and(np.abs( dp + np.sin(theta_angle) ) < threshold * max_deviation, ~np.isnan(theta_angle))
 
         return p_vectors, p_vectors_norm, does_diffract
 
-    def diffract(self, illuminated_grains, h_vectors, structure_factors, threshold = 6):
+    def diffract(self, illuminated_grains, h_vectors, structure_factors, threshold = 6, rotation = None, rotation_during_measurement=None):
+
+        # Parse input
+        if rotation_during_measurement is not None:
+            if rotation is not None:
+                rotation_during_measurement = rotation.T @ rotation_during_measurement
+                
+            smear_angle = np.linalg.norm(rotation_during_measurement)
+        else:
+            smear_angle = 0.0
 
         # Coarse filtering based on angle between incident beam and p-vector.
         p_vectors, p_vectors_norm, does_diffract = self.coarse_filtering(
-            illuminated_grains, h_vectors, threshold, illuminated_grains.max_misorientation,
+            illuminated_grains, h_vectors, threshold,
+            illuminated_grains.max_misorientation + self.relative_bandwidth + smear_angle,
         )
 
         # Select the relevant hkl-grain combinations and ravel the two indexes together 
@@ -57,6 +66,11 @@ class Monochromatic:
         theta_angle, q_strain, q_rock, q_orth, zeta_vert, k_h_hat, psi_rad, rocking_angle = _get_scattering_coord_directions(
             self.wavelength, k_0_hat, p_vectors, p_vectors_norm
         )
+
+        if rotation_during_measurement is not None:
+            misori_concentration_tensors = np.linalg.inv(
+                np.linalg.inv(misori_concentration_tensors) + np.outer(rotation_during_measurement, rotation_during_measurement)[None, :, :]
+            )
 
         # Projected misorientation-concentration (3-by-3 tensor in lab-coordinates. Singular along p_vector.)
         T_proj = _project_misorientation_tensor(misori_concentration_tensors, p_vectors)
@@ -78,7 +92,8 @@ class Monochromatic:
         E = E.reshape((-1, 9, 9))
         q_strain_outerprod = q_strain[:, None, :] * q_strain[:, :, None]
         q_strain_outerprod = q_strain_outerprod.reshape((-1, 9))
-        M[:, 0, 0] = np.einsum('gi,gij,gj->g', q_strain_outerprod, E, q_strain_outerprod, optimize=True)
+        M[:, 0, 0] = 1 / np.einsum('gi,gij,gj->g', q_strain_outerprod, E, q_strain_outerprod, optimize=True)
+        # print(M)
 
         # Build beam divergence tensor (angular and relative energy dispersion)
         D = np.zeros((N_reflections, 3, 3))
@@ -88,6 +103,8 @@ class Monochromatic:
         D[:, 2,1] = np.einsum('xi,xij,xj->x', zeta_vert, D_angular, q_orth,)
         D[:, 1,2] = D[:, 2,1]
         D[:, 2, 2] = np.einsum('xi,xij,xj->x', q_orth, D_angular, q_orth,)
+
+        # print(D[0])
 
         # The scattering calculation:
         # I should unroll the matrix products so I don't have to build V and W ...
@@ -104,7 +121,7 @@ class Monochromatic:
         #     [0, 0, -2*np.sin(theta)]
         # ])
         V = np.zeros((N_reflections, 3, 3))
-        V[:,0,0] = -1
+        V[:,0,0] = 1
         V[:,0,1] = -1 / np.tan(theta_angle)
         V[:,1,1] = -2
         V[:,2,2] = -2 * np.sin(theta_angle)
@@ -115,7 +132,7 @@ class Monochromatic:
         #     [0, -1/2/np.sin(theta)]
         # ])
         W = np.zeros((N_reflections, 3, 2))
-        W[:, 0, 0] = 0.5 / np.tan(theta_angle)
+        W[:, 0, 0] = -1.5 / np.tan(theta_angle)
         W[:, 1, 0] = 0.5
         W[:, 2, 1] =-0.5 / np.sin(theta_angle)
 
@@ -130,9 +147,8 @@ class Monochromatic:
 
         # F_W = W.T @ F @ W
         F_W = np.einsum('gja,gjk,gkb->gab',W, F, W)
-        F_W_inv = np.linalg.inv(F_W) # This is the 2D divergence angle concentration tensor   
+        F_W_inv = np.linalg.inv(F_W) # This is the 2D divergence   
 
-        # Rocking partiality
         # Deflection of mean scattering direction in (psi_rad, psi_orth) coords
         G = np.einsum('gab,gib,gi->ga', F_W_inv, W, F[:,:,1])
         Psi_0 = G * rocking_angle[:, None]
@@ -200,10 +216,11 @@ def _get_scattering_coord_directions(wavelength, k_0_hat, p_vectors, p_norm):
     q_rock = np.cos(theta_angle)[:, None] * k_0_hat + np.sin(theta_angle)[:, None] * zeta_vert
     
     # Direction orthorgonal to scattering plane
-    q_orth = np.einsum('ijk,xj,xk->xi', _levi_cita_symbol, q_rock, q_strain)
+    q_orth = np.einsum('ijk,xj,xk->xi', _levi_cita_symbol, q_strain, q_rock)
 
     # Deviation from exact Bragg condition in radians
-    rocking_angle = np.einsum('xi,xi->x', q_rock, q_strain - p_vectors/p_norm[:, None])
+    # rocking_angle = np.einsum('xi,xi->x', q_rock, q_strain - p_vectors/p_norm[:, None])
+    rocking_angle = np.linalg.norm(q_strain - p_vectors/p_norm[:, None], axis=-1)
 
     psi_rad = np.cos(2*theta_angle)[:, None] * zeta_vert - np.sin(2*theta_angle)[:, None] * k_0_hat
 

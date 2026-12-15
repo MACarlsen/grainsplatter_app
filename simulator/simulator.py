@@ -37,6 +37,11 @@ class XRDSimulator:
 
         pprint.pp(config_dict)
         """Updates only the sub-components whose type or parameters changed."""
+
+
+        # 0. Goniometer
+        self.goniometer_settings = config_dict['gonimeter']
+
         # 1. Detector
         det_type = config_dict['detector_type']
         det_params = config_dict['detector']
@@ -92,8 +97,14 @@ class XRDSimulator:
 
     def compute_diffraction_pattern(self, progress_callback=None, threshold = 6):
 
-        print(self.sample_parameters['omega'] * np.pi / 180)
-        sample_rotation = R.from_euler('z', self.sample_parameters['omega'] * np.pi / 180).as_matrix()
+        
+        omega = self.goniometer_settings['omega'] * np.pi / 180
+        sample_orientation = R.from_euler('z', omega).as_matrix()
+
+
+        phi_axis = np.array([-np.sin(omega), np.cos(omega), 0.0])
+        phi_angle = self.goniometer_settings["rotation_during_measurement"] * np.pi / 180
+        phi_rotvec = phi_axis * phi_angle
 
         max_two_theta = self.detector.get_max_scattering_angle()
         max_bragg_angle = 0.5 * max_two_theta + np.deg2rad(1.0)
@@ -113,7 +124,7 @@ class XRDSimulator:
         structure_factors = structure_factors[valid]
 
         # Determine which grains overlap with the beam
-        illuminated_grains = self.source.illuminate(self.sample, rotation=sample_rotation)
+        illuminated_grains = self.source.illuminate(self.sample, rotation=sample_orientation)
 
         # Chunk the computation to avoid memory problems
         num_grains = len(illuminated_grains)
@@ -139,11 +150,13 @@ class XRDSimulator:
                 illuminated_grains,
                 h_chunk,
                 sf_chunk,
+                rotation=sample_orientation,
+                rotation_during_measurement = phi_rotvec,
                 threshold=threshold,
             )
 
             if len(reflections) > 0:
-                spots = self.detector.get_spots(reflections, rotation=sample_rotation)
+                spots = self.detector.get_spots(reflections, rotation=sample_orientation)
                 image += self.detector.render_spots(spots, threshold=threshold)
 
             if progress_callback is not None:

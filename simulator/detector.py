@@ -81,37 +81,45 @@ class FlatDetector():
         detector_origin = rotation.T @ self.detector_origin
         W = np.einsum('ij,ui->uj', rotation, self.W)
         detector_norm = np.cross(W[0,:], W[1,:]) / self.pixel_size**2
+
+        
         
         # Ray-trace onto detector plane
         ray_lengths = np.einsum('xi,i->x', detector_origin[None, :] - reflections.source_positions, detector_norm) / np.einsum('xi,i->x', reflections.scattered_directions, detector_norm)
         point_of_detector_intersection = reflections.source_positions + ray_lengths[:,None] * reflections.scattered_directions
-        uv_coords = np.einsum('xi,vi->xv', point_of_detector_intersection - detector_origin[None, :], W) * 1/self.pixel_size**2
+
+        correct_direction = np.einsum('xi,xi->x',
+            point_of_detector_intersection - reflections.source_positions,
+            reflections.scattered_directions) > 0.0
+                                      
+        
+        uv_coords = np.einsum('xi,vi->xv', point_of_detector_intersection[correct_direction] - detector_origin[None, :], W) * 1/self.pixel_size**2
 
         # Splat grain realspace shapes (#NOTE Consider using the non-strained non-azimuthally shifted directions to simplify gradients)
         detectorspace_grainshape_projections, projected_thicknes_scale_factors = self.splat_grainshapes(
-            reflections.scattered_directions, reflections.source_concentration_tensors, W,)
+            reflections.scattered_directions[correct_direction], reflections.source_concentration_tensors[correct_direction], W,)
 
         # Smearing due to angular divergence of the scattered beam.
-        divergence_smearing_tensor = np.einsum('ui,xij,vj->xuv', W, reflections.divergence_tensors * ray_lengths[:, None, None]**2, W) * 1 / self.pixel_size**4
+        divergence_smearing_tensor = np.einsum('ui,xij,vj->xuv', W, reflections.divergence_tensors[correct_direction] * ray_lengths[correct_direction, None, None]**2, W) * 1 / self.pixel_size**4
         
         # Detector point stpead one pixel
-        det_point_spread = 0.5
-        det_point_spread_tensor = det_point_spread * np.eye(2)
+        det_point_spread = 1.0
+        det_point_spread_tensor = det_point_spread**2 * np.eye(2)
 
         # Peak shape is assumed to be convolution of divergence, detector pointstread, and projected grain shape.
-        detspace_splat_concentration = np.linalg.inv( np.linalg.inv(detectorspace_grainshape_projections) + divergence_smearing_tensor + det_point_spread)
+        detspace_splat_concentration = np.linalg.inv( np.linalg.inv(detectorspace_grainshape_projections) + divergence_smearing_tensor + det_point_spread_tensor)
         intensity_spread_out_factor = np.sqrt( np.linalg.det(detspace_splat_concentration) / np.linalg.det(detectorspace_grainshape_projections)\
                                               * np.linalg.det(divergence_smearing_tensor) * det_point_spread**2 ) # I believe there is an equation for this...
 
-        solid_angle_factor = np.abs(np.einsum('xi,i->x', reflections.scattered_directions, detector_norm))
+        solid_angle_factor = np.abs(np.einsum('xi,i->x', reflections.scattered_directions[correct_direction], detector_norm))
         
-        scalefactors = reflections.intensities * projected_thicknes_scale_factors * intensity_spread_out_factor\
+        scalefactors = reflections.intensities[correct_direction] * projected_thicknes_scale_factors * intensity_spread_out_factor\
             * solid_angle_factor
 
         return Spots(
             center_uv = uv_coords,
             concentration_tensor = detspace_splat_concentration,
-            log_partialities = reflections.log_partialities,
+            log_partialities = reflections.log_partialities[correct_direction],
             intensities = scalefactors
         )
 

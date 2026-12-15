@@ -14,6 +14,7 @@ class _AppState(QObject):
     flatDetectorChanged = pyqtSignal(str, object)
     curvedDetectorChanged = pyqtSignal(str, object)
     sandSampleChanged = pyqtSignal(str, object)
+    goinoChanged = pyqtSignal(str, object)
     
     gaussianBeamChanged = pyqtSignal(str, object)
     divergentSourceChanged = pyqtSignal(str, object)
@@ -28,6 +29,7 @@ class _AppState(QObject):
         self._spectrum_type = "monochromatic"
         self._sample_type = "sand"
 
+        self.gonioParameters = GoniometerParameters()
         self.flatDetectorParameters = FlatDetectorParameters()
         self.curvedDetectorParameters = CurvedDetectorParameters()
         self.sandSampleParameters = SandSampleParameters()
@@ -36,6 +38,7 @@ class _AppState(QObject):
         self.monochromaticSpectrumParameters = MonochromaticSpectrum()
         self.anodeSpectrumParameters = AnodeSpectrum()
 
+        self.gonioParameters._bind_signal(self.goinoChanged)
         self.flatDetectorParameters._bind_signal(self.flatDetectorChanged)
         self.curvedDetectorParameters._bind_signal(self.curvedDetectorChanged)
         self.sandSampleParameters._bind_signal(self.sandSampleChanged)
@@ -87,6 +90,9 @@ class _AppState(QObject):
 
 def state_to_config_dict(app_state: _AppState) -> dict:
     """Converts the PyQt6 _AppState into a pure-Python dict for XRDSimulator."""
+
+    # 0. Goniometer
+    gonio_params = asdict(app_state.gonioParameters)
     
     # 1. Detector
     if app_state.detector_type == "flat":
@@ -122,6 +128,7 @@ def state_to_config_dict(app_state: _AppState) -> dict:
         raise ValueError(f"Unknown spectrum type: {app_state.spectrum_type}")
 
     return {
+        "gonimeter": gonio_params,
         "detector_type": app_state.detector_type,
         "detector": det_params,
         "sample_type": app_state.sample_type,
@@ -149,13 +156,20 @@ class ObservableGroup:
             self._signal.emit(name, value)
 
 
+#Goniometer
+@dataclass
+class GoniometerParameters(ObservableGroup):
+
+    omega : float = 10.0
+    rotation_during_measurement :float = 0.5
+
 # Detectors
 @dataclass
 class FlatDetectorParameters(ObservableGroup):
 
-    center : QPointF = field(default_factory=lambda: QPointF(450.0, 150.0))
-    size : float = 50.0
-    angle :float = 105.0
+    center : QPointF = field(default_factory=lambda: QPointF(450.0, 100.0))
+    size : float = 200.0
+    angle :float = 90.0
 
 
 @dataclass
@@ -171,8 +185,7 @@ class SandSampleParameters(ObservableGroup):
 
     height : float = 3.0
     radius : float = 1.5
-    omega :float = 0.0
-    numberGrains : int = 20_000
+    numberGrains : int = 1#5_000
 
 
 # Sources
@@ -181,8 +194,8 @@ class GaussianBeamParameters(ObservableGroup):
 
     width : float = 2000.0
     heigth : float = 2000.0
-    vertical_divergence : float = 0.2
-    horizontal_divergence : float = 0.5
+    vertical_divergence : float = 0.01
+    horizontal_divergence : float = 0.01
 
 @dataclass
 class DivergentSourceParameters(ObservableGroup):
@@ -194,8 +207,8 @@ class DivergentSourceParameters(ObservableGroup):
 @dataclass
 class MonochromaticSpectrum(ObservableGroup):
 
-    photonEnergy : float = 17.1
-    relativeBandwidth : float = 1.0
+    photonEnergy : float = 54.0
+    relativeBandwidth : float = 0.02
 
 @dataclass
 class AnodeSpectrum(ObservableGroup):

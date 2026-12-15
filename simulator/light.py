@@ -14,6 +14,7 @@ class GaussianBeamConfig:
                                                                 [0.0, 1.0, 0.0],
                                                                 [0.0, 0.0, 1.0],])
     beam_max_size = 10
+    max_divergence = 1e-3
 
 class GaussianBeam:
     """ Represents a gaussian beam.
@@ -29,6 +30,8 @@ class GaussianBeam:
         self.beam_concentration_tensor = gauss_beam_config.beamshape_concentration_tensor
         self.beam_max_size = gauss_beam_config.beam_max_size
         self.angular_divergence_concentration = gauss_beam_config.angular_divergence_concentration
+
+        self.max_divergence = 0.01
 
     def illuminate(
             self,
@@ -80,7 +83,7 @@ class GaussianBeam:
             misorientation_tensors= grains.misorientation_tensors[grains_hit_indexvector, :, :,],
             strain = grains.strain[grains_hit_indexvector, :, :,],
             averaged_square_strain = grains.averaged_square_strain[grains_hit_indexvector, :, :, :, :,],
-            max_misorientation=grains.max_misorientation,
+            max_misorientation=grains.max_misorientation + self.max_divergence,
             max_grain_size=grains.max_grain_size,
         )
 
@@ -102,5 +105,6 @@ def make_gaussian_beam(heigth= 500.0, width = 500.0, vertical_divergence = 0.1, 
                       [0.0, 1/(vertical_divergence * np.pi / 180)**2, 0.0],
                       [0.0,         0.0, 1/(horizontal_divergence * np.pi / 180)**2],])
     beam_cfg.beam_max_size = max(heigth, width)
+    beam_cfg.max_divergence = max(vertical_divergence, horizontal_divergence)
 
     return GaussianBeam(beam_cfg)

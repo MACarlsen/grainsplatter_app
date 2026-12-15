@@ -14,25 +14,25 @@ from app.app_state import state
 class FlatDetectorSettingsTab(QGridLayout):
     def __init__(self):
         super().__init__()
-
-        self.addWidget(QLabel('Center x (mm)='), 0, 0)
+        self.addWidget(QLabel('Center (mm): [x='), 0, 0)
         self.centerXinput = QLineEdit(f'{state.flatDetectorParameters.center.x():.1f}')
         self.addWidget(self.centerXinput, 0, 1)
         self.centerXinput.editingFinished.connect(self.on_input_finished)
 
-        self.addWidget(QLabel('Center y (mm)='), 1, 0)
+        self.addWidget(QLabel(', y='), 0, 2)
         self.centerYinput = QLineEdit(f'{state.flatDetectorParameters.center.y():.1f}')
-        self.addWidget(self.centerYinput, 1, 1)
+        self.addWidget(self.centerYinput, 0, 3)
         self.centerYinput.editingFinished.connect(self.on_input_finished)
+        self.addWidget(QLabel(']'), 0, 4)
 
-        self.addWidget(QLabel('Size (mm):'), 2, 0)
+        self.addWidget(QLabel('Size (mm):'), 1, 0)
         self.sizeInput = QLineEdit(f'{state.flatDetectorParameters.size:.1f}')
-        self.addWidget(self.sizeInput, 2, 1)
+        self.addWidget(self.sizeInput, 1, 1)
         self.sizeInput.editingFinished.connect(self.on_input_finished)
 
-        self.addWidget(QLabel('Angle (deg):'), 3, 0)
+        self.addWidget(QLabel('Angle (deg):'), 2, 0)
         self.angleInput = QLineEdit(f'{state.flatDetectorParameters.angle:.1f}')
-        self.addWidget(self.angleInput, 3, 1)
+        self.addWidget(self.angleInput, 2, 1)
         self.angleInput.editingFinished.connect(self.on_input_finished)
 
         self.visualization = FlatDetectorVisualization()
@@ -183,21 +183,19 @@ class CurvedDetectorSettingsTab(QGridLayout):
         super().__init__()
         params = state.curvedDetectorParameters
 
-        self.addWidget(QLabel("Curved Detector:"), 0, 0)
-
-        self.addWidget(QLabel('Radius (mm):'), 1, 0)
+        self.addWidget(QLabel('Radius (mm):'), 0, 0)
         self.radiusInput = QLineEdit(f'{params.radius:.1f}')
-        self.addWidget(self.radiusInput, 1, 1)
+        self.addWidget(self.radiusInput, 0, 1)
         self.radiusInput.editingFinished.connect(self.on_input_finished)
 
-        self.addWidget(QLabel('2θ Start (deg):'), 2, 0)
+        self.addWidget(QLabel('2θ Start (deg):'), 1, 0)
         self.startInput = QLineEdit(f'{params.twothetaStart:.1f}')
-        self.addWidget(self.startInput, 2, 1)
+        self.addWidget(self.startInput, 1, 1)
         self.startInput.editingFinished.connect(self.on_input_finished)
 
-        self.addWidget(QLabel('2θ End (deg):'), 3, 0)
+        self.addWidget(QLabel('2θ End (deg):'), 2, 0)
         self.endInput = QLineEdit(f'{params.twothetaEnd:.1f}')
-        self.addWidget(self.endInput, 3, 1)
+        self.addWidget(self.endInput, 2, 1)
         self.endInput.editingFinished.connect(self.on_input_finished)
 
         self.visualization = CurvedDetectorVisualization()

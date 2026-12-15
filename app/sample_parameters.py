@@ -31,22 +31,16 @@ class SandSampleSettingsTab(QGridLayout):
         self.addWidget(self.radiusInput, 1, 1)      
         self.radiusInput.editingFinished.connect(self.on_input_finished)
 
-        self.addWidget(QLabel('Omega (deg):'), 2, 0)
-        self.omegaInput = QLineEdit(f'{state.sandSampleParameters.omega:.1f}')
-        self.addWidget(self.omegaInput, 2, 1)      
-        self.omegaInput.editingFinished.connect(self.on_input_finished)
-
-        self.addWidget(QLabel('Number of grains:'), 3, 0)
+        self.addWidget(QLabel('Number of grains:'), 2, 0)
         self.numberInput = QLineEdit(f'{state.sandSampleParameters.numberGrains}')
-        self.addWidget(self.numberInput, 3, 1)      
+        self.addWidget(self.numberInput, 2, 1)      
         self.numberInput.editingFinished.connect(self.on_input_finished)
 
         state.sandSampleChanged.connect(self.on_state_changed)
-
         self.visualization = SandSampleVisualization()
 
-
     def on_state_changed(self, name, value):
+
         if name == "height":
             self.heightInput.blockSignals(True)
             self.heightInput.setText(f'{state.sandSampleParameters.height:.1f}')
@@ -55,10 +49,7 @@ class SandSampleSettingsTab(QGridLayout):
             self.radiusInput.blockSignals(True)
             self.radiusInput.setText(f'{state.sandSampleParameters.radius:.1f}')
             self.radiusInput.blockSignals(False)
-        elif name == "omega":
-            self.omegaInput.blockSignals(True)
-            self.omegaInput.setText(f'{state.sandSampleParameters.omega:.1f}')
-            self.omegaInput.blockSignals(False)
+
         elif name == "numberGrains":
             self.numberInput.blockSignals(True)
             self.numberInput.setText(f'{state.sandSampleParameters.numberGrains}')
@@ -71,15 +62,12 @@ class SandSampleSettingsTab(QGridLayout):
                 state.sandSampleParameters.height = float(self.heightInput.text())
             elif sender is self.radiusInput:
                 state.sandSampleParameters.radius = float(self.radiusInput.text())
-            elif sender is self.omegaInput:
-                state.sandSampleParameters.omega = float(self.omegaInput.text()) % 360
             elif sender is self.numberInput:
                 state.sandSampleParameters.numberGrains = int(self.numberInput.text())
         except ValueError:
             # Revert invalid text back to the current state values
             self.on_state_changed("height", state.sandSampleParameters.height)
             self.on_state_changed("radius", state.sandSampleParameters.radius)
-            self.on_state_changed("omega", state.sandSampleParameters.omega)
             self.on_state_changed("numberGrains", state.sandSampleParameters.numberGrains)
 
 
@@ -104,15 +92,16 @@ class SandSampleVisualization(QGraphicsRectItem):
         self.handle.setPos(0, 100)
         self.handle.setZValue(1)
 
-        self.setRotation(state.sandSampleParameters.omega)
+        self.setRotation(state.gonioParameters.omega)
         state.sandSampleChanged.connect(self.on_state_changed)
+        state.goinoChanged.connect(self.on_state_changed)
         
 
     def _update_geometry(self):
         w = 2 * state.sandSampleParameters.radius
         h  = state.sandSampleParameters.height
         self.setRect(-0.5*w, -0.5 * h, w, h)
-        self.setRotation(state.sandSampleParameters.omega)
+        self.setRotation(state.gonioParameters.omega)
 
 
     def on_state_changed(self, name, value):
@@ -151,4 +140,4 @@ class SampleRotationControl(QGraphicsEllipseItem):
         super().mouseReleaseEvent(event)
 
         final_angle = round(self.parentItem().rotation() % 360, 2)
-        state.sandSampleParameters.omega = final_angle
+        state.gonioParameters.omega = final_angle
