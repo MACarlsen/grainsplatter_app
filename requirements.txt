@@ -1,0 +1,7 @@
+numpy
+scipy
+gemmi
+
+pyQt6
+pyqtgraph
+

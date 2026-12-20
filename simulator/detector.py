@@ -310,16 +310,7 @@ class FlatDetector():
 
     def get_max_scattering_angle(self, beam_direction=np.array([1.0, 0.0, 0.0])) -> float:
         """
-        Computes the maximum scattering angle (2*theta, in radians) subtended
-        by the four outer corners of the detector from a sample at (0, 0, 0).
+        Computes the maximum scattering angle (2*theta, in radians).
         """
-        corners_3d = self.get_corner_positions()
 
-        # Normalize position vectors and beam direction
-        beam_hat = beam_direction / np.linalg.norm(beam_direction)
-        corner_hats = corners_3d / np.linalg.norm(corners_3d, axis=1, keepdims=True)
-
-        cos_two_theta = np.clip(corner_hats @ beam_hat, -1.0, 1.0)
-        max_two_theta = float(np.max(np.arccos(cos_two_theta)))
-
-        return max_two_theta
+        return np.max(self._compute_pixel_two_theta(beam_direction = beam_direction) * np.pi / 180)

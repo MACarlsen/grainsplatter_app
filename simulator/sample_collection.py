@@ -1,8 +1,7 @@
-
 from simulator.grains import Grains
 import numpy as np
 from scipy.spatial.transform import Rotation as R
-from xrd_simulator.phase import Phase
+import gemmi
 
 def make_random_tensor(axis_1, axis_2):
     random_direction = np.random.randn(3)
@@ -102,11 +101,9 @@ def make_sand_sample(height = 1.0, numberGrains = 10000, radius=5.0, omega = 0.0
         max_misorientation = 2*misorientation_magnitude
     )
 
-    phase = Phase(
-        unit_cell=[4.926, 4.926, 5.4189, 90.0, 90.0, 120.0],
-        sgname="P3221",  # (Quartz)
-        path_to_cif_file="simulator/cifs/quartz.cif",  # phases can be defined from crystalographic information files
-    )
+    phase = gemmi.read_small_structure("simulator/cifs/quartz.cif")
+    phase.change_occupancies_to_crystallographic()
+
 
     return grains, phase
 

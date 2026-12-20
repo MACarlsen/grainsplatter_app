@@ -167,9 +167,9 @@ class GoniometerParameters(ObservableGroup):
 @dataclass
 class FlatDetectorParameters(ObservableGroup):
 
-    center : QPointF = field(default_factory=lambda: QPointF(450.0, 100.0))
+    center : QPointF = field(default_factory=lambda: QPointF(250.0, 100.0))
     size : float = 200.0
-    angle :float = 90.0
+    angle :float = 110.0
 
 
 @dataclass
@@ -185,7 +185,7 @@ class SandSampleParameters(ObservableGroup):
 
     height : float = 3.0
     radius : float = 1.5
-    numberGrains : int = 1#5_000
+    numberGrains : int = 1_000
 
 
 # Sources
@@ -207,7 +207,7 @@ class DivergentSourceParameters(ObservableGroup):
 @dataclass
 class MonochromaticSpectrum(ObservableGroup):
 
-    photonEnergy : float = 54.0
+    photonEnergy : float = 17.1
     relativeBandwidth : float = 0.02
 
 @dataclass

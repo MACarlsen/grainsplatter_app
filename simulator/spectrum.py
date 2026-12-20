@@ -27,11 +27,12 @@ class Monochromatic:
         # Get scattering vectors and scattering angle.
         p_vectors = np.einsum('ghi,gij,kj->gkh', np.eye(3)[None,:,:] - illuminated_grains.strain, illuminated_grains.orientations, h_vectors)
         p_vectors_norm = np.linalg.norm(p_vectors, axis=-1)
-        theta_angle = np.asin( p_vectors_norm * self.wavelength / 4 / np.pi )
+        sin_theta  = p_vectors_norm * self.wavelength / 4 / np.pi 
+        theta_angle = np.asin( sin_theta )
 
         # Filter out reflections far from the bragg-condition
         dp = np.einsum('gi,ghi->gh', illuminated_grains.incident_beam_direction, p_vectors) / p_vectors_norm 
-        does_diffract = np.logical_and(np.abs( dp + np.sin(theta_angle) ) < threshold * max_deviation, ~np.isnan(theta_angle))
+        does_diffract = np.logical_and(np.abs( dp + np.sin(theta_angle) ) < threshold * max_deviation, sin_theta < 1.0)
 
         return p_vectors, p_vectors_norm, does_diffract
 
@@ -63,6 +64,7 @@ class Monochromatic:
 
         # Builds axes of the sacttering-aligned coordinate system. This is the normal calculation needed for ray-tracing
         # #(HF Poulsen's `reference system` doi.org/10.1107/S1600576717011037)
+        
         theta_angle, q_strain, q_rock, q_orth, zeta_vert, k_h_hat, psi_rad, rocking_angle = _get_scattering_coord_directions(
             self.wavelength, k_0_hat, p_vectors, p_vectors_norm
         )
